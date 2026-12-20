@@ -11,7 +11,7 @@
   var D = window.LERN_DATEN;
   var Z = window.ZEICHNUNGEN || {};
   var SCHLUESSEL = "konti-lernen-v1";
-  var SCHRIFTSTUFEN = [16, 18, 20, 22, 24]; // px, Stufe 3 ist normal
+  var SCHRIFTSTUFEN = [12, 14, 16, 18, 20]; // px, Stufe 3 ist normal
   var ABSTAND = [0, 1, 3, 7, 14, 30, 60]; // Tage bis zur nächsten Wiederholung je Kasten
   var SICHER_AB_TAGE = 2;                 // "sicher" = an mindestens zwei Tagen gewusst
   var KURZE_RUNDE = 5, SCHWERE_KARTEN = 5, SEKUNDEN_JE_KARTE = 20;
@@ -31,7 +31,7 @@
   function tagePlus(n) { var d = new Date(); d.setDate(d.getDate() + n); return datum(d); }
 
   // ---------- Speicher ----------
-  function leererStand() { return { karten: {}, angelegt: heute(), tag: { datum: heute(), gruppen: {} }, schrift: 3 }; }
+  function leererStand() { return { karten: {}, angelegt: heute(), tag: { datum: heute(), gruppen: {} }, groesse: 3 }; }
   function laden() {
     var o = null;
     try { var roh = localStorage.getItem(SCHLUESSEL); if (roh) o = JSON.parse(roh); } catch (e) { /* ohne Speicher weiter */ }
@@ -42,10 +42,8 @@
     if (!o || typeof o !== "object" || !o.karten || typeof o.karten !== "object") return leererStand();
     var leer = leererStand();
     Object.keys(leer).forEach(function (k) { if (o[k] === undefined) o[k] = leer[k]; });
-    // Frühere Fassung kannte nur "normal" und "gross".
-    if (o.schrift === "normal") o.schrift = 3;
-    if (o.schrift === "gross") o.schrift = 4;
-    if (!SCHRIFTSTUFEN[o.schrift - 1]) o.schrift = 3;
+    delete o.schrift; // alte Skala, gilt nicht mehr
+    if (!SCHRIFTSTUFEN[o.groesse - 1]) o.groesse = 3;
     if (!o.tag || o.tag.datum !== heute()) o.tag = { datum: heute(), gruppen: {} };
     Object.keys(o.karten).forEach(function (id) {
       var e = o.karten[id];
@@ -230,7 +228,9 @@
     var kopfzeile = h("header", { class: "kopf" }, [
       h("div", { class: "kopfzeile" }, [
         zurueck ? h("button", { class: "zurueck", onclick: function () { location.hash = zurueck; }, "aria-label": "Zurück" }, ["‹ Zurück"]) : null,
-        h("h1", null, [titel]),
+        h("h1", null, [h("button", { class: "heim", "aria-label": titel + ", zur Startseite", onclick: function () {
+          if (!location.hash || location.hash === "#start") window.scrollTo(0, 0); else location.hash = "#start";
+        } }, [titel])]),
         rechts ? (typeof rechts === "string" ? h("span", { class: "zaehler" }, [rechts]) : rechts) : null
       ])
     ]);
@@ -321,22 +321,14 @@
   }
   function leiste(knoepfe) { return h("div", { class: "leiste" }, [h("div", { class: "aktionen" }, knoepfe)]); }
   function kleinzeile(knoepfe) { return h("div", { class: "kleinzeile" }, knoepfe); }
-  function schriftAnwenden() { document.documentElement.style.fontSize = SCHRIFTSTUFEN[stand.schrift - 1] + "px"; }
+  function schriftAnwenden() { document.documentElement.style.fontSize = SCHRIFTSTUFEN[stand.groesse - 1] + "px"; }
+  // Sitzt in der Kopfzeile. Die Kopfzeile hat feste Maße, so bleibt der Regler beim Ziehen an seinem Platz.
   function schriftRegler() {
-    var anzeige = h("span", { class: "stufe" }, ["Stufe " + stand.schrift + " von " + SCHRIFTSTUFEN.length]);
     var regler = h("input", { type: "range", min: "1", max: String(SCHRIFTSTUFEN.length), step: "1", "aria-label": "Schriftgröße", oninput: function () {
-      var vorher = regler.getBoundingClientRect().top;
-      stand.schrift = Number(regler.value); speichern(); schriftAnwenden();
-      anzeige.textContent = "Stufe " + stand.schrift + " von " + SCHRIFTSTUFEN.length;
-      // Der Regler bleibt unter dem Finger, auch wenn die Seite darüber wächst oder schrumpft.
-      window.scrollBy(0, regler.getBoundingClientRect().top - vorher);
+      stand.groesse = Number(regler.value); speichern(); schriftAnwenden();
     } });
-    regler.value = String(stand.schrift);
-    return h("div", { class: "schriftwahl" }, [
-      h("div", { class: "titel" }, [h("b", null, ["Schriftgröße"]), anzeige]),
-      h("p", { class: "probe" }, ["So groß ist die Schrift auf den Karten."]),
-      h("div", { class: "reglerzeile" }, [h("span", { class: "klein", "aria-hidden": "true" }, ["A"]), regler, h("span", { class: "gross-a", "aria-hidden": "true" }, ["A"])])
-    ]);
+    regler.value = String(stand.groesse);
+    return h("div", { class: "schriftwahl" }, [h("span", { class: "klein", "aria-hidden": "true" }, ["A"]), regler, h("span", { class: "gross-a", "aria-hidden": "true" }, ["A"])]);
   }
 
   // ---------- Startseite ----------
@@ -405,8 +397,7 @@
       h("button", { onclick: function () { location.hash = "#sichern"; } }, ["Lernstand sichern oder laden"]), " · ",
       h("button", { onclick: zuruecksetzenFragen }, ["Lernstand löschen"])
     ]));
-    main.appendChild(schriftRegler());
-    return [kopf("Konti lernen"), main];
+    return [kopf("Konti lernen", null, schriftRegler()), main];
   }
   function zuruecksetzenFragen() {
     dialog("Lernstand löschen?", "Alle Karten gelten dann wieder als neu. Das lässt sich nicht rückgängig machen.", "Löschen", true, function () {
@@ -601,7 +592,7 @@
       var o = codeLesen(eingabe.value);
       if (!o) { meldung2.textContent = "Das ist kein gültiger Code. Bitte den ganzen Code einfügen, er beginnt mit KONTI1."; return; }
       dialog("Lernstand ersetzen?", "Der Code enthält " + Object.keys(o.karten).length + " Karten" + (o.stand ? ", gesichert am " + o.stand.split("-").reverse().join(".") : "") + ". Der aktuelle Lernstand auf diesem Gerät wird überschrieben.", "Laden", false, function () {
-        var neu = leererStand(); neu.karten = o.karten; neu.angelegt = o.angelegt || neu.angelegt; neu.schrift = stand.schrift;
+        var neu = leererStand(); neu.karten = o.karten; neu.angelegt = o.angelegt || neu.angelegt; neu.groesse = stand.groesse;
         stand = aufraeumen(neu); ladeText = ""; speichern(); location.hash = "#start";
       });
     } }, ["Lernstand laden"]));
@@ -620,6 +611,12 @@
     wurzel.innerHTML = "";
     teile.forEach(function (t) { wurzel.appendChild(t); });
     window.scrollTo(0, 0);
+    // Nach der Antwort soll der Weiter-Knopf nichts verdecken.
+    var ergebnis = wurzel.querySelector(".ergebnis"), unten = wurzel.querySelector(".leiste");
+    if (ergebnis && unten) {
+      var fehlt = ergebnis.getBoundingClientRect().bottom + 8 - unten.getBoundingClientRect().top;
+      if (fehlt > 0) window.scrollBy(0, fehlt);
+    }
   }
   schriftAnwenden();
   // Bittet den Browser, den Lernstand nicht automatisch aufzuräumen.
