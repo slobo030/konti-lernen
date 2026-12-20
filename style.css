@@ -49,7 +49,6 @@
 }
 * { box-sizing: border-box; }
 html { font-size: 20px; -webkit-text-size-adjust: 100%; color-scheme: light dark; }
-html.gross { font-size: 23px; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -64,12 +63,11 @@ header.kopf {
   position: sticky; top: 0; z-index: 5;
 }
 header.kopf .kopfzeile { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-header.kopf .zurueck, header.kopf .schrift {
+header.kopf .zurueck {
   border: none; background: var(--grau); border-radius: 12px;
-  min-width: 56px; min-height: 48px; font-size: 1.1rem; cursor: pointer;
+  min-width: 56px; min-height: 48px; font-size: min(1.1rem, 5.4vw); cursor: pointer; flex-shrink: 0;
 }
-header.kopf .schrift { font-weight: 700; }
-header.kopf h1 { font-size: 1.15rem; margin: 0; flex: 1; font-weight: 600; }
+header.kopf h1 { font-size: min(1.15rem, 5.6vw); margin: 0; flex: 1; min-width: 0; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
 header.kopf .zaehler { color: var(--dezent); font-size: 1rem; }
 header.kopf .fortschritt { height: 6px; background: var(--leer); }
 header.kopf .fortschritt div { height: 100%; background: var(--gruen); transition: width .3s; }
@@ -210,6 +208,15 @@ header.kopf .rueck {
 .eintrag .inhalt .produkt a { font-weight: 600; min-height: 44px; display: inline-block; line-height: 44px; }
 .leer { color: var(--dezent); text-align: center; padding: 30px 0; }
 
+.schriftwahl { margin-top: 10px; background: var(--karte); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; }
+.schriftwahl .titel { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.schriftwahl .stufe { color: var(--dezent); font-size: .85rem; }
+.schriftwahl .probe { margin: 8px 0 4px; }
+.schriftwahl .reglerzeile { display: flex; align-items: center; gap: 12px; }
+.schriftwahl input { flex: 1; min-width: 0; height: 48px; margin: 0; accent-color: var(--blau); cursor: pointer; }
+.schriftwahl .klein { font-size: 16px; font-weight: 700; }
+.schriftwahl .gross-a { font-size: 28px; font-weight: 700; }
+
 .fuss { color: var(--dezent); font-size: .85rem; text-align: center; margin: 30px 0 10px; }
 .fuss button { background: none; border: none; text-decoration: underline; color: var(--dezent); font-size: .85rem; cursor: pointer; min-height: 44px; }
 .hinweis { background: var(--orange-hell); border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: .95rem; }
@@ -250,15 +257,15 @@ header.kopf .rueck {
 .option.falsch .zeichen { color: var(--rot); }
 .option.blass { opacity: .55; }
 .ergebnis { margin-top: 14px; font-size: 1.15rem; font-weight: 700; padding: 12px 16px; border-radius: 12px; background: var(--grau); color: var(--text); }
-.zweier { display: flex; gap: 10px; }
-.zweier .grossknopf { flex: 1; padding: 16px 14px; font-size: 1.1rem; }
+.zweier { display: flex; flex-wrap: wrap; column-gap: 10px; }
+.zweier .grossknopf { flex: 1 1 7.6rem; min-width: 0; padding: 16px 14px; font-size: 1.1rem; overflow-wrap: break-word; }
 .stufenzeile { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .stufenzeile .balken { flex: 1; margin-top: 0; height: 12px; }
 .stufenname { flex: 0 0 92px; font-size: .9rem; color: var(--dezent); }
 .stufenzahl { flex: 0 0 46px; text-align: right; font-size: .9rem; color: var(--dezent); }
 .tafel { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; margin: 10px 0; }
 .tafel h3 { margin: 0 0 10px; font-size: 1.1rem; }
-.tafel table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.tafel table { width: 100%; border-collapse: collapse; font-size: 1rem; overflow-wrap: break-word; hyphens: auto; }
 .tafel th { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; color: var(--dezent); font-weight: 600; width: 40%; border-top: 1px solid var(--linie); }
 .tafel td { vertical-align: top; padding: 8px 0; border-top: 1px solid var(--linie); }
 .tafel tr:first-child th, .tafel tr:first-child td { border-top: none; }
