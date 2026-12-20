@@ -5,12 +5,15 @@
 // Kartenarten (Feld "art"): auswahl, erklaeren, gespraech, foto. Jede Karte hat drei Antwortoptionen.
 // Abfrageform je Karte: zuerst Auswahl ("mc"), nach genug richtigen Tagen frei ("frei", umdrehen und
 // selbst bewerten). Pro Karte zählt höchstens eine richtige Antwort am Tag, falsche zählen immer.
+// Jede Karte hat mehrere Fragefassungen (frage + fragen); gezeigt wird eine andere als beim letzten Mal.
 (function () {
   "use strict";
 
   var D = window.LERN_DATEN;
   var Z = window.ZEICHNUNGEN || {};
+  var PRUEFEN = !!window.KONTI_PRUEFEN; // Prüfkopie: Anmerkungsfeld je Karte, siehe index.html der Prüfkopie
   var SCHLUESSEL = "konti-lernen-v1";
+  var NOCHMAL_NACH = 6;                   // falsche Karte kommt nach so vielen anderen Karten wieder
   var SCHRIFTSTUFEN = [12, 14, 16, 18, 20]; // px, Stufe 3 ist normal
   var ABSTAND = [0, 1, 3, 7, 14, 30, 60]; // Tage bis zur nächsten Wiederholung je Kasten
   var SICHER_AB_TAGE = 2;                 // "sicher" = an mindestens zwei Tagen gewusst
@@ -100,8 +103,9 @@
     var ks = kartenDerGruppe(gid);
     return ordnen(ks.filter(istFaellig)).concat(ordnen(ks.filter(istNeu)));
   }
+  // Oft falsch und noch nicht sicher. Wer sicher ist, fällt aus der Liste.
   function schwereKarten() {
-    return D.karten.filter(function (k) { var e = eintrag(k.id); return e && e.nochmal > 0; })
+    return D.karten.filter(function (k) { var e = eintrag(k.id); return e && e.nochmal > 0 && !istSicher(e); })
       .sort(function (a, b) { return eintrag(b.id).nochmal - eintrag(a.id).nochmal; }).slice(0, SCHWERE_KARTEN);
   }
   function minuten(n) { return Math.max(1, Math.round(n * SEKUNDEN_JE_KARTE / 60)); }
@@ -126,7 +130,8 @@
       }
     } else if (modus === "kurz") {
       liste = ids(tagesKarten(null));
-      if (liste.length < KURZE_RUNDE) liste = liste.concat(ids(ordnen(D.karten)).filter(function (id) { return liste.indexOf(id) < 0; }));
+      // Ist nichts (mehr) dran, füllt eine Mischung aus allen Gruppen auf, nicht immer der Überblick.
+      if (liste.length < KURZE_RUNDE) liste = liste.concat(ids(mischen(D.karten)).filter(function (id) { return liste.indexOf(id) < 0; }));
       liste = liste.slice(0, KURZE_RUNDE);
     } else if (modus === "schwer") {
       liste = ids(schwereKarten());
@@ -156,7 +161,24 @@
     return rest ? { rest: rest, gesamt: a.gesamt } : null;
   }
   function kopie(o) { return o == null ? null : JSON.parse(JSON.stringify(o)); }
-  function naechsteKarte() { sitzung.umgedreht = false; sitzung.wahl = null; sitzung.optionen = null; }
+  function naechsteKarte() { sitzung.umgedreht = false; sitzung.wahl = null; sitzung.optionen = null; sitzung.fassung = null; }
+
+  // Fragefassung: frage plus fragen. Gezeigt wird eine andere als beim letzten Mal; die Wahl bleibt, bis die Karte bewertet ist.
+  function fassungen(k) { return [k.frage].concat(k.fragen || []); }
+  function fassungWaehlen(k) {
+    if (sitzung.fassung == null) {
+      var n = fassungen(k).length, e = eintrag(k.id), alt = e && e.fassung != null ? e.fassung : -1;
+      var moeglich = [];
+      for (var i = 0; i < n; i++) if (i !== alt || n === 1) moeglich.push(i);
+      sitzung.fassung = moeglich[Math.floor(Math.random() * moeglich.length)];
+    }
+    return sitzung.fassung;
+  }
+  function frageText(k, frei) {
+    var f = fassungWaehlen(k);
+    if (f === 0 && frei && k.frageFrei) return k.frageFrei;
+    return fassungen(k)[f] || k.frage;
+  }
 
   function bewerten(gewusst, kennIch) {
     var id = sitzung.schlange[0], k = kartenMap[id];
@@ -164,6 +186,7 @@
     var e = kopie(eintrag(id)) || { kasten: 0, gesehen: 0, gewusst: 0, nochmal: 0, tage: 0, jeFalsch: false, frei: false, faellig: heute() };
     sitzung.schlange.shift();
     e.gesehen++;
+    e.fassung = fassungWaehlen(k);
     if (gewusst) {
       e.gewusst++;
       var zaehlt = e.tagRichtig !== heute();
@@ -179,7 +202,8 @@
       e.nochmal++; e.jeFalsch = true; e.frei = false; e.kenn = false; e.tage = 0; e.kasten = 0;
       e.faellig = heute(); e.tagRichtig = null;
       sitzung.falsch[id] = true;
-      sitzung.schlange.push(id);
+      // Kommt bald wieder, nicht erst am Ende einer langen Runde.
+      sitzung.schlange.splice(Math.min(NOCHMAL_NACH, sitzung.schlange.length), 0, id);
     }
     e.zuletzt = new Date().toISOString();
     stand.karten[id] = e;
@@ -206,6 +230,59 @@
       if (z.faellig + z.neu > 0) return D.gruppen[i];
     }
     return null;
+  }
+
+  // Bleibt die App über Mitternacht offen, gilt am Morgen der neue Tag: Tagesstand leeren, Runde beenden, Startseite.
+  function tagPruefen() {
+    if (stand.tag && stand.tag.datum === heute()) return false;
+    stand = aufraeumen(stand); sitzung = null; letzte = null; speichern();
+    if (location.hash && location.hash !== "#start") location.hash = "#start"; else zeichnen();
+    return true;
+  }
+
+  // ---------- Anmerkungen (Prüfmodus) ----------
+  // Notizen des Prüfers je Karte, nur auf diesem Gerät. "Teilen" oder "Kopieren" gibt alle als Text weiter.
+  var ANMERKUNGEN = "konti-anmerkungen-v1";
+  function anmerkungenLaden() { try { return JSON.parse(localStorage.getItem(ANMERKUNGEN)) || {}; } catch (e) { return {}; } }
+  function anmerkungSetzen(id, text, fassung) {
+    var a = anmerkungenLaden();
+    if (text.trim()) a[id] = { text: text, fassung: fassung, zeit: heute() }; else delete a[id];
+    try { localStorage.setItem(ANMERKUNGEN, JSON.stringify(a)); } catch (e) { /* ohne Speicher weiter */ }
+  }
+  function anmerkungenText() {
+    var a = anmerkungenLaden(), zeilen = ["Anmerkungen Konti lernen, Prüfkopie, Kartenstand " + D.stand + ""];
+    D.karten.forEach(function (k) {
+      var n = a[k.id]; if (!n) return;
+      var f = n.fassung != null ? fassungen(k)[n.fassung] : null;
+      zeilen.push("", k.id + (f ? " (Fassung " + (n.fassung + 1) + ": „" + f + "“)" : "") + ":", n.text.trim());
+    });
+    return zeilen.join("\n");
+  }
+  // Feld unter der Karte. Speichert bei jeder Eingabe.
+  function anmerkungFeld(k, fassung) {
+    if (!PRUEFEN) return null;
+    var a = anmerkungenLaden()[k.id];
+    var feld = h("textarea", { class: "anmerkung", rows: "2", placeholder: "Anmerkung zu dieser Karte (nur für die Prüfung)", "aria-label": "Anmerkung zu Karte " + k.id });
+    feld.value = a ? a.text : "";
+    feld.addEventListener("input", function () { anmerkungSetzen(k.id, feld.value, fassung != null ? fassung : (a ? a.fassung : null)); });
+    return h("div", { class: "pruefkasten" }, [h("div", { class: "unterschrift" }, ["Prüfung · " + k.id + (fassung != null ? " · Fassung " + (fassung + 1) + " von " + fassungen(k).length : "")]), feld]);
+  }
+  function anmerkungenKasten() {
+    if (!PRUEFEN) return null;
+    var n = Object.keys(anmerkungenLaden()).length;
+    var meldung = h("span", { class: "meldung" });
+    var knoepfe = [];
+    if (navigator.share) knoepfe.push(h("button", { onclick: function () { navigator.share({ title: "Anmerkungen Konti lernen", text: anmerkungenText() }).catch(function () {}); } }, ["Teilen"]));
+    knoepfe.push(h("button", { onclick: function () {
+      var t = anmerkungenText(), fertig = function () { meldung.textContent = "Kopiert."; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(fertig, function () { meldung.textContent = "Kopieren ging nicht. Bitte „Teilen“ nutzen."; });
+      else meldung.textContent = "Kopieren ging nicht. Bitte „Teilen“ nutzen.";
+    } }, ["Kopieren"]));
+    return h("div", { class: "pruefkasten start" }, [
+      h("div", { class: "zeile" }, [h("b", null, ["Prüfkopie"]), h("span", null, [n === 1 ? "1 Anmerkung" : n + " Anmerkungen"])]),
+      h("div", { class: "kleinzeile" }, knoepfe.concat([meldung])),
+      h("p", { class: "hinweis" }, ["Unter jeder Karte gibt es ein Feld für Anmerkungen. „Teilen“ schickt alle Anmerkungen als Text, zum Beispiel in den Claude-Chat oder per E-Mail."])
+    ]);
   }
 
   // ---------- Ansicht merken ----------
@@ -243,6 +320,7 @@
     });
     return el;
   }
+  function anhaengen(el, kind) { if (kind) el.appendChild(kind); return el; }
   function kopf(titel, zurueck, rechts, anteil) {
     var kopfzeile = h("header", { class: "kopf" }, [
       h("div", { class: "kopfzeile" }, [
@@ -326,7 +404,7 @@
     ];
     if (frei) etiketten.push(h("span", { class: "etikett frei" }, ["Ohne Auswahl"]));
     var teile = [h("div", { class: "etiketten" }, etiketten)];
-    var frage = frei && k.frageFrei ? k.frageFrei : k.frage;
+    var frage = frageText(k, frei);
     if (k.art === "gespraech") {
       teile.push(h("div", { class: "unterschrift" }, ["Der Kunde sagt:"]));
       teile.push(h("p", { class: "frage sprech" }, ["„" + frage + "“"]));
@@ -364,6 +442,7 @@
       ? karten(z.faellig) + (z.faellig === 1 ? " ist" : " sind") + " heute dran" + (z.neu > 0 ? ", " + z.neu + (z.neu === 1 ? " ist neu." : " sind neu.") : ".")
       : (z.neu > 0 ? "Nichts zum Wiederholen. " + (z.neu === 1 ? "Eine neue Karte wartet." : z.neu + " neue Karten warten.") : "Alles erledigt. Morgen gibt es wieder etwas.");
     main.appendChild(h("p", { class: "untertitel" }, [text]));
+    anhaengen(main, anmerkungenKasten());
 
     var weiter = angefangen(null), weiterGruppe = null;
     if (!weiter) D.gruppen.some(function (g) { var a = angefangen(g.id); if (a) { weiter = a; weiterGruppe = g; } return !!a; });
@@ -488,6 +567,7 @@
         var ok = sitzung.wahl === k.richtig;
         main.appendChild(h("div", { class: "ergebnis" }, [ok ? "Richtig." : "Richtig ist Antwort " + richtigNr + "."]));
         main.appendChild(h("div", { class: "karte" }, rueckseite(k, k.art === "foto")));
+        anhaengen(main, anmerkungFeld(k, sitzung.fassung));
         main.appendChild(leiste([h("button", { class: "weiter", onclick: function () { bewerten(ok); } }, ["Weiter"])]));
       }
     } else {
@@ -499,6 +579,7 @@
         main.appendChild(leiste([h("button", { class: "zeigen", onclick: umdrehen }, ["Antwort zeigen"])]));
       } else {
         rueckseite(k, k.art === "foto").forEach(function (t) { if (t) karte.appendChild(t); });
+        anhaengen(main, anmerkungFeld(k, sitzung.fassung));
         main.appendChild(leiste([
           h("button", { class: "nochmal", onclick: function () { bewerten(false); } }, ["Nicht gewusst", h("small", null, ["Kommt noch einmal"])]),
           h("button", { class: "gewusst", onclick: function () { bewerten(true); } }, ["Gewusst"])
@@ -526,13 +607,16 @@
     main.appendChild(gruppenChips(suchGruppe, function (id) { suchGruppe = id; }, true));
     var liste = h("div", { id: "liste" });
     main.appendChild(liste);
+    // Suche: jedes Wort muss vorkommen, Umlaute zählen auch ausgeschrieben ("draenage" findet "Dränage").
+    function schlicht(s) { return (s || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss"); }
     function listeNeu() {
       liste.innerHTML = "";
-      var t = suchText.trim().toLowerCase();
+      var woerter = schlicht(suchText).split(/\s+/).filter(Boolean);
       var treffer = D.karten.filter(function (k) {
         if (suchGruppe !== "alle" && k.gruppe !== suchGruppe) return false;
-        if (!t) return true;
-        return [k.titel, k.frage, k.antwort, k.merksatz, k.rueckfrage, (k.optionen || []).join(" ")].join(" ").toLowerCase().indexOf(t) >= 0;
+        if (!woerter.length) return true;
+        var text = schlicht([k.titel, k.frage, (k.fragen || []).join(" "), k.antwort, k.merksatz, k.wozu, k.rueckfrage, (k.optionen || []).join(" ")].join(" "));
+        return woerter.every(function (w) { return text.indexOf(w) >= 0; });
       });
       if (!treffer.length) { liste.appendChild(h("p", { class: "leer" }, ["Nichts gefunden."])); return; }
       treffer.forEach(function (k) {
@@ -546,6 +630,8 @@
           var inhalt = h("div", { class: "inhalt" });
           if (k.art === "auswahl") inhalt.appendChild(h("p", { class: "antwort" }, ["Richtig: " + k.optionen[k.richtig]]));
           rueckseite(k).forEach(function (t) { if (t) inhalt.appendChild(t); });
+          if (PRUEFEN && k.fragen) inhalt.appendChild(h("div", { class: "quelle" }, ["Weitere Fassungen: " + k.fragen.map(function (f, i) { return (i + 2) + ". „" + f + "“"; }).join(" ")]));
+          anhaengen(inhalt, anmerkungFeld(k, null));
           e.appendChild(inhalt);
         }
         liste.appendChild(e);
@@ -626,6 +712,7 @@
   }
 
   function zeichnen() {
+    if (tagPruefen()) return;
     var hash = location.hash || "#start", teile;
     if (hash === "#lernen") teile = ansichtLernen();
     else if (hash === "#nachschlagen") teile = ansichtNachschlagen();
@@ -651,7 +738,8 @@
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
   window.addEventListener("hashchange", zeichnen);
   window.addEventListener("pagehide", ansichtMerken);
-  document.addEventListener("visibilitychange", function () { if (document.hidden) ansichtMerken(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) ansichtMerken(); else tagPruefen(); });
+  window.addEventListener("focus", tagPruefen);
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   var gemerkt = ansichtHolen();
   zeichnen();

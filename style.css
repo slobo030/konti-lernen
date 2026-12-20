@@ -277,3 +277,13 @@ header.kopf .rueck {
 .fotofehlt { background: var(--orange-hell); border-radius: 12px; padding: 14px; font-size: 1rem; }
 
 .suche, .codefeld, textarea, input[type="search"], input[type="text"] { font-size: max(16px, 1rem) !important; }
+
+/* Prüfkopie: Anmerkungen je Karte (nur mit window.KONTI_PRUEFEN) */
+.pruefkasten { margin-top: 14px; padding: 12px 14px; border: 2px dashed var(--orange, #d9822b); border-radius: 12px; background: var(--orange-hell); }
+.pruefkasten .unterschrift { margin-top: 0; }
+.pruefkasten textarea.anmerkung { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; resize: vertical; }
+.pruefkasten.start { margin: 10px 0 14px; }
+.pruefkasten.start .zeile { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.pruefkasten.start .kleinzeile { justify-content: flex-start; gap: 16px; margin-top: 6px; }
+.pruefkasten.start .meldung { color: var(--dezent); font-size: .9rem; }
+.pruefkasten.start .hinweis { margin: 8px 0 0; }
