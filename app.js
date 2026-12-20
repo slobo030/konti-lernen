@@ -324,11 +324,16 @@
   function schriftAnwenden() { document.documentElement.style.fontSize = SCHRIFTSTUFEN[stand.groesse - 1] + "px"; }
   // Sitzt in der Kopfzeile. Die Kopfzeile hat feste Maße, so bleibt der Regler beim Ziehen an seinem Platz.
   function schriftRegler() {
-    var regler = h("input", { type: "range", min: "1", max: String(SCHRIFTSTUFEN.length), step: "1", "aria-label": "Schriftgröße", oninput: function () {
-      stand.groesse = Number(regler.value); speichern(); schriftAnwenden();
-    } });
-    regler.value = String(stand.groesse);
-    return h("div", { class: "schriftwahl" }, [h("span", { class: "klein", "aria-hidden": "true" }, ["A"]), regler, h("span", { class: "gross-a", "aria-hidden": "true" }, ["A"])]);
+    function setzen(v) {
+      stand.groesse = Math.max(1, Math.min(SCHRIFTSTUFEN.length, v));
+      regler.value = String(stand.groesse); speichern(); schriftAnwenden();
+      minus.disabled = stand.groesse === 1; plus.disabled = stand.groesse === SCHRIFTSTUFEN.length;
+    }
+    var regler = h("input", { type: "range", min: "1", max: String(SCHRIFTSTUFEN.length), step: "1", "aria-label": "Schriftgröße", oninput: function () { setzen(Number(regler.value)); } });
+    var minus = h("button", { type: "button", "aria-label": "Schrift kleiner", onclick: function () { setzen(stand.groesse - 1); } }, ["−"]);
+    var plus = h("button", { type: "button", "aria-label": "Schrift größer", onclick: function () { setzen(stand.groesse + 1); } }, ["+"]);
+    setzen(stand.groesse);
+    return h("div", { class: "schriftwahl" }, [minus, regler, plus]);
   }
 
   // ---------- Startseite ----------

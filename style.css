@@ -210,10 +210,10 @@ header.kopf .rueck {
 .eintrag .inhalt .produkt a { font-weight: 600; min-height: 44px; display: inline-block; line-height: 44px; }
 .leer { color: var(--dezent); text-align: center; padding: 30px 0; }
 
-.schriftwahl { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; width: 190px; max-width: 55%; }
+.schriftwahl { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; width: 206px; max-width: 60%; }
 .schriftwahl input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--blau); cursor: pointer; touch-action: none; }
-.schriftwahl .klein { font-size: 13px; font-weight: 700; }
-.schriftwahl .gross-a { font-size: 21px; font-weight: 700; }
+.schriftwahl button { flex: 0 0 44px; height: 44px; padding: 0; border: none; border-radius: 12px; background: var(--grau); color: var(--text); font-size: 24px; font-weight: 600; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.schriftwahl button:disabled { opacity: .35; cursor: default; }
 
 .fuss { color: var(--dezent); font-size: .85rem; text-align: center; margin: 30px 0 10px; }
 .fuss button { background: none; border: none; text-decoration: underline; color: var(--dezent); font-size: .85rem; cursor: pointer; min-height: 44px; }
