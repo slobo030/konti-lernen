@@ -208,6 +208,25 @@
     return null;
   }
 
+  // ---------- Ansicht merken ----------
+  // Nach dem Neuladen geht es an derselben Stelle weiter: Seite, Runde, Frage, Antwort, Scrollposition.
+  var ANSICHT = "konti-ansicht-v1";
+  function ansichtMerken() {
+    try {
+      localStorage.setItem(ANSICHT, JSON.stringify({ datum: heute(), hash: location.hash || "#start", sitzung: sitzung, letzte: letzte,
+        suchText: suchText, suchGruppe: suchGruppe, offen: offen, spickGruppe: spickGruppe, scroll: window.scrollY }));
+    } catch (e) { /* ohne Speicher weiter */ }
+  }
+  function ansichtHolen() {
+    var a = null;
+    try { a = JSON.parse(localStorage.getItem(ANSICHT)); } catch (e) { /* ohne Speicher weiter */ }
+    if (!a || a.datum !== heute()) return 0; // am neuen Tag beginnt die App auf der Startseite
+    suchText = a.suchText || ""; suchGruppe = a.suchGruppe || "alle"; offen = a.offen || {}; spickGruppe = a.spickGruppe || null;
+    if (a.sitzung && a.sitzung.schlange && a.sitzung.schlange.every(function (id) { return !!kartenMap[id]; })) { sitzung = a.sitzung; letzte = a.letzte || null; }
+    if (!location.hash && a.hash && history.replaceState) history.replaceState(null, "", a.hash);
+    return (location.hash || "#start") === a.hash ? a.scroll || 0 : 0;
+  }
+
   // ---------- Hilfen ----------
   var wurzel = document.getElementById("app");
   function h(tag, attrs, kinder) {
@@ -406,7 +425,7 @@
   }
   function zuruecksetzenFragen() {
     dialog("Lernstand löschen?", "Alle Karten gelten dann wieder als neu. Das lässt sich nicht rückgängig machen.", "Löschen", true, function () {
-      stand = leererStand(); schriftAnwenden(); speichern(); zeichnen();
+      sitzung = null; letzte = null; stand = leererStand(); schriftAnwenden(); speichern(); zeichnen();
     });
   }
 
@@ -597,6 +616,7 @@
       var o = codeLesen(eingabe.value);
       if (!o) { meldung2.textContent = "Das ist kein gültiger Code. Bitte den ganzen Code einfügen, er beginnt mit KONTI1."; return; }
       dialog("Lernstand ersetzen?", "Der Code enthält " + Object.keys(o.karten).length + " Karten" + (o.stand ? ", gesichert am " + o.stand.split("-").reverse().join(".") : "") + ". Der aktuelle Lernstand auf diesem Gerät wird überschrieben.", "Laden", false, function () {
+        sitzung = null; letzte = null;
         var neu = leererStand(); neu.karten = o.karten; neu.angelegt = o.angelegt || neu.angelegt; neu.groesse = stand.groesse;
         stand = aufraeumen(neu); ladeText = ""; speichern(); location.hash = "#start";
       });
@@ -622,6 +642,7 @@
       var fehlt = ergebnis.getBoundingClientRect().bottom + 8 - unten.getBoundingClientRect().top;
       if (fehlt > 0) window.scrollBy(0, fehlt);
     }
+    ansichtMerken();
   }
   schriftAnwenden();
   // Bittet den Browser, den Lernstand nicht automatisch aufzuräumen.
@@ -629,5 +650,10 @@
   // Offline: Der Service Worker legt die App-Dateien im Browser ab. Konti-Fotos brauchen weiter Internet.
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
   window.addEventListener("hashchange", zeichnen);
+  window.addEventListener("pagehide", ansichtMerken);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) ansichtMerken(); });
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  var gemerkt = ansichtHolen();
   zeichnen();
+  if (gemerkt) window.scrollTo(0, gemerkt);
 })();
