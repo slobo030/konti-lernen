@@ -174,6 +174,11 @@
     }
     return sitzung.fassung;
   }
+  // Gesprächskarten der Gruppe "Gespräch und Einwände" sind als Lage beschrieben ("Der Händler sagt: „…“ Was sagst du?").
+  // Sie enthalten das Zitat schon selbst und bekommen darum keine zusätzlichen Anführungszeichen.
+  function istLage(k) {
+    return [k.frage].concat(k.fragen || [], k.frageFrei ? [k.frageFrei] : []).some(function (x) { return x.indexOf("„") >= 0; });
+  }
   function frageText(k, frei) {
     var f = fassungWaehlen(k);
     if (f === 0 && frei && k.frageFrei) return k.frageFrei;
@@ -405,7 +410,10 @@
     if (frei) etiketten.push(h("span", { class: "etikett frei" }, ["Ohne Auswahl"]));
     var teile = [h("div", { class: "etiketten" }, etiketten)];
     var frage = frageText(k, frei);
-    if (k.art === "gespraech") {
+    if (k.art === "gespraech" && istLage(k)) {
+      teile.push(h("div", { class: "unterschrift" }, ["Im Gespräch:"]));
+      teile.push(h("p", { class: "frage" }, [frage]));
+    } else if (k.art === "gespraech") {
       teile.push(h("div", { class: "unterschrift" }, ["Der Kunde sagt:"]));
       teile.push(h("p", { class: "frage sprech" }, ["„" + frage + "“"]));
     } else if (k.art === "foto") {
@@ -622,7 +630,7 @@
       treffer.forEach(function (k) {
         var g = gruppenMap[k.gruppe];
         var e = h("div", { class: "eintrag" });
-        var titel = k.titel || (k.art === "gespraech" ? "Kunde: „" + k.frage + "“" : k.frage);
+        var titel = k.titel || (k.art === "gespraech" && !istLage(k) ? "Kunde: „" + k.frage + "“" : k.frage);
         e.appendChild(h("button", { onclick: function () { offen[k.id] = !offen[k.id]; listeNeu(); } }, [
           h("span", { class: "punkt", style: "background:" + g.farbe }), titel
         ]));
