@@ -934,13 +934,6 @@
         merksatz: "Verbund: Zentrale regelt Bedingungen und Zahlung, Händler bestellt.",
         produkt: "alle", quelle: ["m_bericht", "m_verbund"] },
 
-      { id: "ein-01", gruppe: "einwand", art: "gespraech", stufe: 1,
-        frage: "Der Händler sagt: „Konti? Noch nie gehört.“ Was sagst du?",
-        fragen: ["„Wer soll das sein, Konti? Kenne ich nicht.“ Deine Antwort?", "Ein Einkäufer winkt ab: „Unbekannter Hersteller vom Balkan.“ Was entgegnest du?"],
-        optionen: ["Ruhig die Fakten: Werk seit 1975, Rohre seit 1990, 12 bis 2.000 mm, laut Konti 95 Prozent Export. Referenzliste anbieten.", "Sagen, Konti sei in Deutschland schon bei vielen Händlern gelistet und beliefere Stadtwerke; Namen seien vertraulich.", "Das Thema wechseln und über den Preis reden. Wer den Hersteller nicht kennt, überzeugt sich am schnellsten am Meterpreis."], richtig: 0,
-        antwort: "Das ist normal, Konti ist in Deutschland neu. Nenne ruhig die Fakten:\n\n• Werk in Gevgelija, Nordmazedonien, Firma seit 1975, Rohre seit 1990\n• Durchmesser von 12 bis 2.000 mm\n• nach eigener Angabe 95 Prozent Export, Vertretungen auf dem Balkan\n\nBiete die Referenzliste für Projekte in der EU an. Erfinde keine deutschen Kunden.",
-        merksatz: "Neu in Deutschland, nicht neu im Geschäft.",
-        produkt: "alle", quelle: ["web2"], quelleHinweis: "Herstellerangaben von der Konti-Website, nicht unabhängig geprüft" },
       { id: "ein-02", gruppe: "einwand", art: "gespraech", stufe: 2,
         frage: "Der Händler sagt: „Wir haben schon drei Lieferanten für Rohre.“ Was sagst du?",
         fragen: ["„Unser Lager ist voll, wir haben unsere Lieferanten.“ Deine Antwort?", "Ein Einkäufer sagt, er brauche keinen vierten Rohrhersteller. Wie reagierst du?"],

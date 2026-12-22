@@ -1,7 +1,7 @@
 // Service Worker: legt die App-Dateien im Browser ab, damit die App ohne Internet startet.
 // Erst Netz, dann Ablage: Mit Internet kommt immer die neueste Fassung, ohne Internet die gespeicherte.
 // Konti-Fotos kommen von der Konti-Website und werden nicht abgelegt.
-var ABLAGE = "konti-lernen-2026-12-22-1-pruef";
+var ABLAGE = "konti-lernen-2026-12-22-2-pruef";
 var DATEIEN = ["./", "./index.html", "./style.css", "./app.js", "./karten.js", "./zeichnungen.js",
   "./manifest.webmanifest", "./icon-180.png", "./icon-512.png"];
 
